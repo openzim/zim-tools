@@ -11,20 +11,14 @@ on:
 jobs:
   build-and-push:
     name: Deploy Docker Image
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build and push
-        uses: openzim/docker-publish-action@v10
-        with:
-          image-name: openzim/zim-tools
-          latest-on-tag: true
-          restrict-to: openzim/zim-tools
-          dockerfile: docker/Dockerfile
-          registries: ghcr.io
-          build-args:
-            VERSION={tag}
-          credentials:
-            GHCRIO_USERNAME=${{ secrets.GHCR_USERNAME }}
-            GHCRIO_TOKEN=${{ secrets.GHCR_TOKEN }}
-          manual-tag: ${{ github.event.inputs.version }}
+    if: github.repository == 'openzim/zim-tools'
+    uses: openzim/overview/.github/workflows/docker-publish.yaml@v1
+    with:
+      image-name: openzim/zim-tools
+      dockerfile: docker/Dockerfile
+      build-args: VERSION={tag}
+      latest-on-tag: true
+      manual-tag: ${{ github.event.inputs.version }}
+    secrets:
+      ghcr_username: ${{ secrets.GHCR_USERNAME }}
+      ghcr_token: ${{ secrets.GHCR_TOKEN }}
