@@ -647,7 +647,7 @@ private: // functions
     Task getNextTask()
     {
         std::unique_lock<std::mutex> lock(mutex);
-        if ( outIsBlocked() )
+        while ( outIsBlocked() )
             waitUntilOutIsUnblocked(lock);
 
         Task t;
