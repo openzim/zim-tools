@@ -1,3 +1,6 @@
+#include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <sstream>
 
 #include "gtest/gtest.h"
@@ -96,6 +99,38 @@ TEST(zimfilechecks, test_redirect_loop_fail)
   zim::Archive archive_poor(poor_zim);
   test_redirect_loop(archive_poor, logger);
   ASSERT_FALSE(logger.overallStatus());
+}
+
+TEST(zimfilechecks, test_redirect_loop_target_out_of_range)
+{
+  const std::string poor_zim = "data/zimfiles/poor.zim";
+  const auto redirectIndex = zim::Archive(poor_zim).getEntryByPath("redirect_loop.html").getIndex();
+
+  // Make redirect_loop.html redirect to an entry past the end of the archive
+  std::ifstream in(poor_zim, std::ios::binary);
+  std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  const auto readUint64 = [&](size_t pos) {
+    uint64_t v = 0;
+    for (int i = 7; i >= 0; --i)
+      v = (v << 8) | uint8_t(content[pos + i]);
+    return v;
+  };
+  const auto pathPtrPos = readUint64(32);
+  const auto direntPos = readUint64(pathPtrPos + 8 * redirectIndex);
+  for (int i = 0; i < 4; ++i)
+    content[direntPos + 8 + i] = char(0xff);
+
+  const std::string bad_zim = "bad_redirect_target.zim";
+  std::ofstream(bad_zim, std::ios::binary) << content;
+
+  {
+    ErrorLogger logger;
+    zim::Archive archive(bad_zim);
+    test_redirect_loop(archive, logger);
+    // All the loops of poor.zim go through redirect_loop.html
+    ASSERT_TRUE(logger.overallStatus());
+  }
+  std::remove(bad_zim.c_str());
 }
 
 TEST(zimfilechecks, warning_does_not_fail_check)
