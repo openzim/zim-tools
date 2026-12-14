@@ -304,8 +304,9 @@ std::string ZimCreatorFS::parseAndAdaptHtml(std::string& data, std::string& titl
         std::cerr << error.what() << std::endl;
       }
       if (!targetUrl.empty()) {
-        // A fragment (#...) is an anchor inside a page, not part of the entry path.
-        auto pathPart = targetUrl.substr(0, targetUrl.find('#'));
+        // Split the fragment from the path
+        const auto fragmentPos = targetUrl.find('#');
+        const auto pathPart = targetUrl.substr(0, fragmentPos);
         if (!pathPart.empty()) {
           auto redirectUrl = computeAbsolutePath(url, decodeUrl(pathPart));
           auto redirectUrlPath = directoryPath + "/" + redirectUrl;
@@ -313,8 +314,12 @@ std::string ZimCreatorFS::parseAndAdaptHtml(std::string& data, std::string& titl
             throw std::runtime_error("'" + url + "' HTML redirection target path '"
                                      + redirectUrlPath + "' doesn't exist.");
           }
-          return redirectUrl;
+          // Native redirect only when there is no fragment
+          if (fragmentPos == std::string::npos) {
+            return redirectUrl;
+          }
         }
+        // Targets with a fragment are kept as HTML items
       }
 
       /* If no title, then compute one from the filename */

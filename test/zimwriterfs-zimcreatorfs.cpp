@@ -168,3 +168,81 @@ TEST(ZimwriterfsTools, extractRedirectUrlFromHtmlHeadValue)
   EXPECT_EQ(extractRedirectUrlFromHtmlHeadValue("0.5;url=\"//kiwix.org/privacy\" "), "//kiwix.org/privacy");
   EXPECT_EQ(extractRedirectUrlFromHtmlHeadValue("0;./Elizabeth_II"), "./Elizabeth_II");
 }
+
+namespace {
+
+const std::string redirectDataDir = "data/redirect-fragment";
+
+std::string refreshPage(const std::string& target)
+{
+  return "<!DOCTYPE html>\n<html>\n<head>\n"
+         "<title>Birth of Elizabeth II</title>\n"
+         "<meta http-equiv=\"refresh\" content=\"0;URL=" + target + "\" />\n"
+         "</head>\n<body></body>\n</html>\n";
+}
+
+} // unnamed namespace
+
+TEST(ZimCreatorFSTest, RedirectWithFragmentStaysHtmlItem)
+{
+  ZimCreatorFS zimCreator(redirectDataDir);
+  std::string title;
+  std::string html = refreshPage("./Elizabeth_II#Early_life");
+
+
+  EXPECT_EQ(zimCreator.parseAndAdaptHtml(html, title, "Birth_of_Elizabeth_II"), "");
+  EXPECT_EQ(title, "Birth of Elizabeth II");
+}
+
+TEST(ZimCreatorFSTest, RedirectWithoutFragmentIsNativeRedirect)
+{
+  ZimCreatorFS zimCreator(redirectDataDir);
+  std::string title;
+  std::string html = refreshPage("./Elizabeth_II");
+
+  EXPECT_EQ(zimCreator.parseAndAdaptHtml(html, title, "Plain_redirect"), "Elizabeth_II");
+}
+
+TEST(ZimCreatorFSTest, SamePageFragmentStaysHtmlItem)
+{
+  ZimCreatorFS zimCreator(redirectDataDir);
+  std::string title;
+  std::string html = refreshPage("#Early_life");
+
+  EXPECT_EQ(zimCreator.parseAndAdaptHtml(html, title, "Same_page_refresh"), "");
+}
+
+TEST(ZimCreatorFSTest, RedirectToMissingPageStillThrows)
+{
+  ZimCreatorFS zimCreator(redirectDataDir);
+  std::string title;
+
+  std::string withFragment = refreshPage("./Missing_page#Section");
+  EXPECT_THROW(zimCreator.parseAndAdaptHtml(withFragment, title, "Birth_of_Elizabeth_II"),
+               std::runtime_error);
+
+  std::string withoutFragment = refreshPage("./Missing_page");
+  EXPECT_THROW(zimCreator.parseAndAdaptHtml(withoutFragment, title, "Plain_redirect"),
+               std::runtime_error);
+}
+
+TEST(ZimCreatorFSTest, HtmlRedirectsInCreatedZim)
+{
+  ZimCreatorFS zimCreator(redirectDataDir);
+  zimCreator.setMainPath("Elizabeth_II");
+
+  TempFile out("redirect-fragment.zim");
+
+  zimCreator.startZimCreation(out.path());
+  zimCreator.visitDirectory(redirectDataDir);
+  zimCreator.finishZimCreation();
+
+  zim::Archive archive(out.path());
+
+  auto plain = archive.getEntryByPath("Plain_redirect");
+  EXPECT_TRUE(plain.isRedirect());
+  EXPECT_EQ(plain.getRedirectEntry().getPath(), "Elizabeth_II");
+
+  EXPECT_FALSE(archive.getEntryByPath("Birth_of_Elizabeth_II").isRedirect());
+  EXPECT_FALSE(archive.getEntryByPath("Same_page_refresh").isRedirect());
+}
