@@ -304,13 +304,22 @@ std::string ZimCreatorFS::parseAndAdaptHtml(std::string& data, std::string& titl
         std::cerr << error.what() << std::endl;
       }
       if (!targetUrl.empty()) {
-        auto redirectUrl = computeAbsolutePath(url, decodeUrl(targetUrl));
-        auto redirectUrlPath = directoryPath + "/" + redirectUrl;
-        if (!fileExists(redirectUrlPath)) {
-          throw std::runtime_error("'" + url + "' HTML redirection target path '"
-                                   + redirectUrlPath + "' doesn't exist.");
+        // Split the fragment from the path
+        const auto fragmentPos = targetUrl.find('#');
+        const auto pathPart = targetUrl.substr(0, fragmentPos);
+        if (!pathPart.empty()) {
+          auto redirectUrl = computeAbsolutePath(url, decodeUrl(pathPart));
+          auto redirectUrlPath = directoryPath + "/" + redirectUrl;
+          if (!fileExists(redirectUrlPath)) {
+            throw std::runtime_error("'" + url + "' HTML redirection target path '"
+                                     + redirectUrlPath + "' doesn't exist.");
+          }
+          // Native redirect only when there is no fragment
+          if (fragmentPos == std::string::npos) {
+            return redirectUrl;
+          }
         }
-        return redirectUrl;
+        // Targets with a fragment are kept as HTML items
       }
 
       /* If no title, then compute one from the filename */
