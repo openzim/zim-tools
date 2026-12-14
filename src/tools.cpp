@@ -498,8 +498,7 @@ inline const char* skipWhitespace(const char* p)
 
 std::string getStringBeforeNext(const char* p, char c) {
     const char* const s = p;
-    // XXX: don't run beyond end of string
-    while(*p != c)
+    while(*p && *p != c)
         p++;
     return std::string(s, p);
 }
@@ -560,16 +559,19 @@ std::vector<html_link> generic_getLinks(const std::string& page)
         }
 
         p = skipWhitespace(p);
-        if (*(p++) != '=')
+        if (*p != '=')
             continue;
-        p = skipWhitespace(p);
-        const char delimiter = *p++;
+        p = skipWhitespace(p + 1);
+        const char delimiter = *p;
         if (delimiter != '\'' && delimiter != '"')
             continue;
 
-        const auto link = getStringBeforeNext(p, delimiter);
+        const auto link = getStringBeforeNext(++p, delimiter);
+        p += link.size();
+        if (!*p)
+            break;
         links.push_back(html_link(attr, decodeHtmlEntities(link)));
-        p += link.size() + 1;
+        ++p;
     }
     return links;
 }
