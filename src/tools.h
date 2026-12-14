@@ -32,6 +32,7 @@
 #include <zim/writer/contentProvider.h>
 #include <zim/writer/item.h>
 #include <zim/item.h>
+#include <zim/uuid.h>
 
 template<typename T, typename U>
 bool contains(const std::vector<T>& values, const U& value)
@@ -289,5 +290,8 @@ std::string asciitolower(std::string s);
 
 // Return the count of graphemes in the provided text string
 size_t getTextLength(std::string_view utf8EncodedString);
+
+// Parse a UUID stored by zimdiff as 16 newline-terminated decimal byte values
+zim::Uuid parseUuidLines(const std::string& text);
 
 #endif  // OPENZIM_TOOLS_H

@@ -865,3 +865,21 @@ size_t getTextLength(std::string_view utf8EncodedString)
   }
   return count;
 }
+
+zim::Uuid parseUuidLines(const std::string& text)
+{
+  char data[16];
+  size_t count = 0;
+  std::istringstream stream(text);
+  std::string line;
+  while (std::getline(stream, line)) {
+    if (count == sizeof(data)) {
+      throw std::runtime_error("Invalid UUID: more than 16 values");
+    }
+    data[count++] = (char) atoi(line.c_str());
+  }
+  if (count != sizeof(data)) {
+    throw std::runtime_error("Invalid UUID: less than 16 values");
+  }
+  return zim::Uuid(data);
+}
