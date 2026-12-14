@@ -73,7 +73,7 @@ class ZimSplitter
     ~ZimSplitter() {
         close_file();
         ifile.close();
-        delete batch_buffer;
+        delete[] batch_buffer;
     }
 
     std::string get_new_suffix() {
