@@ -185,6 +185,28 @@ You can set the `MAGIC` environment variable to point to this file.
 `zimwriterfs` will refuse to run if this file is not found. You can force
 it to run passing the option `--skip-libmagic-check`.
 
+### Too many open files
+
+`zimwriterfs` keeps each file it adds open until the cluster containing
+it is compressed and written. With many files, it can reach the
+maximum number of files a process may open at once (often 1024 on
+Linux) and fail with an error like:
+
+```
+zimwriterfs: Error opening file: <path>: Too many open files
+```
+
+On Linux and macOS, raise this limit in your shell before running
+`zimwriterfs`, for example:
+```bash
+ulimit -n 4096
+```
+
+This only applies to the current shell, and can't exceed the hard
+limit shown by `ulimit -Hn` unless you are root. If you run
+`zimwriterfs` in a container, pass the limit to it instead, for example
+with `docker run --ulimit nofile=4096 ...`.
+
 License
 -------
 
