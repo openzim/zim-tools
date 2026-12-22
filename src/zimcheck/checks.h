@@ -36,6 +36,7 @@ enum class TestType {
     URL_EMPTY,
     REDIRECT,
     MIME_TYPE,
+    HTML_ENCODING,
 
     COUNT
 };
@@ -71,7 +72,9 @@ enum class MsgId
   REDIRECT_LOOP,
   MISSING_FAVICON,
   MIME_TYPE_MISMATCH,
-  MIME_TYPE_UNKNOWN
+  MIME_TYPE_UNKNOWN,
+  HTML_ENCODING_DECLARATION,
+  HTML_ENCODING_INVALID_UTF8
 };
 
 using MsgParams = kainjow::mustache::object;
@@ -128,6 +131,8 @@ void test_favicon(const zim::Archive& archive, ErrorLogger& reporter);
 void test_mainpage(const zim::Archive& archive, ErrorLogger& reporter);
 void test_mime_type(const std::string& path, const std::string& mimeType,
                     ErrorLogger& reporter);
+void test_html_encoding(const std::string& path, const std::string& data,
+                        ErrorLogger& reporter);
 void test_articles(const zim::Archive& archive, ErrorLogger& reporter, ProgressBar& progress,
                    const ZimCheckOptions& options, int thread_count=1);
 void test_redirect_loop(const zim::Archive& archive, ErrorLogger& reporter);
