@@ -40,6 +40,7 @@ std::unordered_map<TestType, std::pair<LogTag, std::string>> errormapping = {
     { TestType::URL_EMPTY,     {LogTag::WARNING, "Empty link"}},
     { TestType::REDIRECT,      {LogTag::ERROR, "Redirect Loop"}},
     { TestType::MIME_TYPE,     {LogTag::WARNING, "MIME type"}},
+    { TestType::HTML_ENCODING, {LogTag::ERROR, "HTML encoding"}},
 };
 
 struct MsgInfo
@@ -95,6 +96,7 @@ const char* toStr(TestType tt) {
     case TestType::URL_EMPTY:    return "url_empty";
     case TestType::REDIRECT:     return "redirect";
     case TestType::MIME_TYPE:    return "mime_type";
+    case TestType::HTML_ENCODING: return "html_encoding";
     default:  throw std::logic_error("Invalid TestType");
   };
 }
