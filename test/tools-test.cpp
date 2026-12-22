@@ -626,6 +626,21 @@ TEST(tools, getLinks)
       "{ src, https://fonts.io/css?family=OpenSans }"
     );
 
+    EXPECT_LINKS(
+      R"(<div class="[&>*:first-child]:pt-0"><a href="guide">Guide</a></div>)",
+      "{ href, guide }"
+    );
+
+    EXPECT_LINKS(
+      R"(<img alt = 'a < b and href="not-a-link"' src="image.png">)",
+      "{ src, image.png }"
+    );
+
+    EXPECT_LINKS(
+      R"(<a title="ignore src='not-a-link'" href="page">Page</a>)",
+      "{ href, page }"
+    );
+
     // URI-decoding is NOT performed on extracted links
     // (that's resolveLinkTarget()'s job)
     EXPECT_LINKS(
