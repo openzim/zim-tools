@@ -547,6 +547,18 @@ std::vector<html_link> generic_getLinks(const std::string& page)
           continue;
         }
 
+        // href and src consume their own values below. Skip other quoted
+        // values so their contents cannot change the tag balance or add links.
+        if (*p == '=') {
+            ++p;
+            p += strspn(p, " \t\n\r\f");
+            if (*p == '\'' || *p == '"') {
+                const char delimiter[] = {*p, '\0'};
+                p = strSkipTillRightAfter(p + 1, delimiter);
+            }
+            continue;
+        }
+
         html_link::AttributeKind attr;
         if (strncmp(p, " href", 5) == 0) {
             attr = html_link::HREF;
