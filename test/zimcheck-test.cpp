@@ -136,6 +136,7 @@ Options:
  -V --version         Displays software version
  -L --redirect_loop   Checks for the existence of redirect loops
  -T --mime_type       Filename extension and MIME type coherence
+ -E --html_encoding   HTML UTF-8 encoding and declaration
  -W=<nb_thread> --threads=<nb_thread>  count of threads to utilize [default: 1]
 
 Examples:
@@ -1179,4 +1180,62 @@ TEST(zimcheck, json_poorzimfile)
       "  \"status\" : false"                                                "\n"
       "}"                                                                   "\n"
       , std::string(zimcheck_output));
+}
+
+TEST(zimfilechecks, html_encoding_valid)
+{
+    for (const auto& html : {
+        "<meta charset=\"utf-8\"><p>caf\xc3\xa9 \xe4\xb8\xad \xf0\x9f\x98\x80</p>",
+        "<META CHARSET='UTF-8'>",
+        "<meta content='text/html; charset=UTF-8' http-equiv='Content-Type'>"
+    }) {
+        ErrorLogger logger;
+        test_html_encoding("page.html", html, logger);
+        EXPECT_TRUE(logger.overallStatus()) << html;
+    }
+}
+
+TEST(zimfilechecks, html_encoding_invalid_declaration)
+{
+    for (const auto& html : {
+        "<p>No declaration</p>",
+        "<meta charset='windows-1252'>",
+        "<!-- <meta charset='utf-8'> -->",
+        "<script>var x = \"<meta charset='utf-8'>\";</script>",
+        "<meta data-charset='utf-8'>",
+        "<meta charset='utf-8'><meta charset='iso-8859-1'>"
+    }) {
+        CapturedStdout output;
+        ErrorLogger logger;
+        test_html_encoding("page.html", html, logger);
+        EXPECT_FALSE(logger.overallStatus());
+        EXPECT_NE(std::string(output).find("lacks a valid UTF-8 declaration"),
+                  std::string::npos);
+    }
+}
+
+TEST(zimfilechecks, html_encoding_invalid_bytes)
+{
+    for (const auto& sequence : {
+        "\xc3\x28", "\x80", "\xc0\xaf", "\xed\xa0\x80",
+        "\xf4\x90\x80\x80", "\xe2\x82"
+    }) {
+        CapturedStdout output;
+        ErrorLogger logger;
+        test_html_encoding("page.html",
+                           std::string("<meta charset=utf-8>") + sequence,
+                           logger);
+        EXPECT_FALSE(logger.overallStatus());
+        EXPECT_NE(std::string(output).find("contains invalid UTF-8"),
+                  std::string::npos);
+    }
+}
+
+TEST(zimfilechecks, html_encoding_late_declaration)
+{
+    CapturedStdout output;
+    ErrorLogger logger;
+    test_html_encoding("page.html", std::string(1024, ' ') +
+                      "<meta charset=utf-8>", logger);
+    EXPECT_FALSE(logger.overallStatus());
 }

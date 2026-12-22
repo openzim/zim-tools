@@ -14,6 +14,8 @@
 #include <mutex>
 #include <thread>
 #include <queue>
+#include <regex>
+#include <unicode/utf8.h>
 #include <zim/archive.h>
 #include <zim/item.h>
 
@@ -38,6 +40,7 @@ std::unordered_map<TestType, std::pair<LogTag, std::string>> errormapping = {
     { TestType::URL_EMPTY,     {LogTag::WARNING, "Empty link"}},
     { TestType::REDIRECT,      {LogTag::ERROR, "Redirect Loop"}},
     { TestType::MIME_TYPE,     {LogTag::WARNING, "MIME type"}},
+    { TestType::HTML_ENCODING, {LogTag::ERROR, "HTML encoding"}},
 };
 
 struct MsgInfo
@@ -64,7 +67,9 @@ std::unordered_map<MsgId, MsgInfo> msgTable = {
           "Entry {{&path}} has MIME type {{&mime_type}}, which is incompatible with the .{{&extension}} extension" } },
     { MsgId::MIME_TYPE_UNKNOWN,
         { TestType::MIME_TYPE,
-          "Entry {{&path}} has undocumented MIME type {{&mime_type}} for the .{{&extension}} extension" } }
+          "Entry {{&path}} has undocumented MIME type {{&mime_type}} for the .{{&extension}} extension" } },
+    { MsgId::HTML_ENCODING_DECLARATION, { TestType::HTML_ENCODING, "HTML article {{&path}} lacks a valid UTF-8 declaration" } },
+    { MsgId::HTML_ENCODING_INVALID_UTF8, { TestType::HTML_ENCODING, "HTML article {{&path}} contains invalid UTF-8" } }
 };
 
 using kainjow::mustache::mustache;
@@ -91,6 +96,7 @@ const char* toStr(TestType tt) {
     case TestType::URL_EMPTY:    return "url_empty";
     case TestType::REDIRECT:     return "redirect";
     case TestType::MIME_TYPE:    return "mime_type";
+    case TestType::HTML_ENCODING: return "html_encoding";
     default:  throw std::logic_error("Invalid TestType");
   };
 }
@@ -302,6 +308,84 @@ void test_mainpage(const zim::Archive& archive, ErrorLogger& reporter) {
     }
 }
 
+
+namespace {
+
+// Scan the first 1024 bytes, ignoring comments and raw-text elements.
+bool hasUtf8Declaration(const std::string& data)
+{
+    const auto prefix = asciitolower(data.substr(0, 1024));
+    static const std::regex tag(
+        R"re(<!--[\s\S]*?(?:-->|$)|<([a-z][a-z0-9:-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>)re");
+    static const std::regex attribute(
+        R"re(([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?)re");
+    static const std::regex contentCharset(
+        R"re((?:^|;)\s*charset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s;]+)))re");
+    bool found = false;
+    auto pos = prefix.cbegin();
+    std::smatch match;
+    while (std::regex_search(pos, prefix.cend(), match, tag)) {
+        pos = match[0].second;
+        const auto name = match[1].str();
+        if (name == "body") break;
+        if (name == "script" || name == "style" || name == "title" ||
+            name == "textarea" || name == "template") {
+            const auto close = prefix.find("</" + name, pos - prefix.cbegin());
+            if (close == std::string::npos) break;
+            const auto end = prefix.find('>', close);
+            if (end == std::string::npos) break;
+            pos = prefix.cbegin() + end + 1;
+            continue;
+        }
+        if (name != "meta") continue;
+        const auto attrs = match[2].str();
+        std::map<std::string, std::string> values;
+        for (auto i = std::sregex_iterator(attrs.begin(), attrs.end(), attribute);
+             i != std::sregex_iterator(); ++i) {
+            const auto& a = *i;
+            values.emplace(a[1].str(), a[2].matched ? a[2].str() :
+                           a[3].matched ? a[3].str() : a[4].str());
+        }
+        auto charset = values.find("charset");
+        if (charset != values.end()) {
+            if (charset->second != "utf-8") return false;
+            found = true;
+        } else if (values["http-equiv"] == "content-type") {
+            std::smatch c;
+            if (std::regex_search(values["content"], c, contentCharset)) {
+                const auto value = c[1].matched ? c[1].str() :
+                                   c[2].matched ? c[2].str() : c[3].str();
+                if (value != "utf-8") return false;
+                found = true;
+            }
+        }
+    }
+    return found;
+}
+
+bool isValidUtf8(const std::string& data)
+{
+    const auto* bytes = reinterpret_cast<const uint8_t*>(data.data());
+    size_t offset = 0;
+    while (offset < data.size()) {
+        UChar32 codepoint;
+        U8_NEXT(bytes, offset, data.size(), codepoint);
+        if (codepoint < 0) return false;
+    }
+    return true;
+}
+
+} // unnamed namespace
+
+void test_html_encoding(const std::string& path, const std::string& data,
+                        ErrorLogger& reporter)
+{
+    if (!hasUtf8Declaration(data))
+        reporter.addMsg(MsgId::HTML_ENCODING_DECLARATION, {{"path", path}});
+    if (!isValidUtf8(data))
+        reporter.addMsg(MsgId::HTML_ENCODING_INVALID_UTF8, {{"path", path}});
+}
+
 void test_mime_type(const std::string& path, const std::string& mimeType,
                     ErrorLogger& reporter)
 {
@@ -407,15 +491,19 @@ void ArticleChecker::check_item(const zim::Item& item)
         return;
     }
 
+    const bool isHtml = cleanMimeType(item.getMimetype()) == "text/html";
     std::string data;
-    if (options.enabledTests.isEnabled(TestType::REDUNDANT) || item.getMimetype() == "text/html")
+    if (options.enabledTests.isEnabled(TestType::REDUNDANT) || isHtml)
         data = item.getData();
 
     if(options.enabledTests.isEnabled(TestType::REDUNDANT))
         hash_main[adler32(data)].push_back( item.getIndex() );
 
-    if (item.getMimetype() != "text/html")
+    if (!isHtml)
         return;
+
+    if (options.enabledTests.isEnabled(TestType::HTML_ENCODING))
+        test_html_encoding(item.getPath(), data, reporter);
 
     ArticleChecker::LinkCollection links;
     if (options.enabledTests.isEnabled(TestType::URL_INTERNAL) ||

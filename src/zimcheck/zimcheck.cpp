@@ -68,6 +68,7 @@ Options:
  -V --version         Displays software version
  -L --redirect_loop   Checks for the existence of redirect loops
  -T --mime_type       Filename extension and MIME type coherence
+ -E --html_encoding   HTML UTF-8 encoding and declaration
  -W=<nb_thread> --threads=<nb_thread>  count of threads to utilize [default: 1]
 
 Examples:
@@ -183,6 +184,9 @@ int zimcheck(const Options& args)
         } else if (arg.first == "--url_external" && arg.second.asBool()) {
             enabled_tests.enable(TestType::URL_EXTERNAL);
             no_args = false;
+        } else if (arg.first == "--html_encoding" && arg.second.asBool()) {
+            enabled_tests.enable(TestType::HTML_ENCODING);
+            no_args = false;
         } else if (arg.first == "--quick" && arg.second.asBool()) {
             options.quick = true;
         } else if (arg.first == "--redirect_loop" && arg.second.asBool()) {
@@ -292,7 +296,8 @@ int zimcheck(const Options& args)
                  enabled_tests.isEnabled(TestType::URL_EXTERNAL) ||
                  enabled_tests.isEnabled(TestType::REDUNDANT) ||
                  enabled_tests.isEnabled(TestType::EMPTY) ||
-                 enabled_tests.isEnabled(TestType::MIME_TYPE) )
+                 enabled_tests.isEnabled(TestType::MIME_TYPE) ||
+                 enabled_tests.isEnabled(TestType::HTML_ENCODING) )
               test_articles(archive, error, progress, options, thread_count);
 
             if ( enabled_tests.isEnabled(TestType::REDIRECT))
