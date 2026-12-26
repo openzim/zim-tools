@@ -751,6 +751,32 @@ TEST(tools, getLinks)
       "abcd href = qwerty src={123} xyz",
       ""
     );
+
+    // Truncated tags and unterminated attribute values don't result in a link
+    EXPECT_LINKS(
+      R"(<a target="_blank" href)",
+      ""
+    );
+
+    EXPECT_LINKS(
+      R"(<a target="_blank" href=)",
+      ""
+    );
+
+    EXPECT_LINKS(
+      R"(<a target="_blank" href=")",
+      ""
+    );
+
+    EXPECT_LINKS(
+      R"(<a target="_blank" href="foo)",
+      ""
+    );
+
+    EXPECT_LINKS(
+      R"(<img alt="Logo" src='bar)",
+      ""
+    );
 }
 #undef EXPECT_LINKS
 
