@@ -785,6 +785,13 @@ public: // functions
     }
 
 private: // functions
+    // A redirection to an entry outside of the table (only possible in a
+    // corrupted ZIM file) can't be part of a loop
+    LoopStatus getLoopStatus(zim::entry_index_type i) const
+    {
+        return i < loopStatus.size() ? loopStatus[i] : LoopStatus::NONLOOP;
+    }
+
     LoopStatus detectLoopStatus(zim::entry_index_type i) const
     {
         auto i1 = i;
@@ -795,8 +802,9 @@ private: // functions
         // if i2 runs over i1 then they are both inside a redirection loop
         for (bool moveI1 = false ; ; moveI1 = !moveI1)
         {
-            if ( loopStatus[i2] != LoopStatus::UNKNOWN )
-                return loopStatus[i2];
+            const LoopStatus s = getLoopStatus(i2);
+            if ( s != LoopStatus::UNKNOWN )
+                return s;
 
             i2 = redirTable[i2];
 
@@ -811,7 +819,7 @@ private: // functions
     void resolveLoopStatus(zim::entry_index_type i)
     {
         const LoopStatus s = detectLoopStatus(i);
-        for ( ; loopStatus[i] == LoopStatus::UNKNOWN; i = redirTable[i] )
+        for ( ; getLoopStatus(i) == LoopStatus::UNKNOWN; i = redirTable[i] )
         {
             loopStatus[i] = s;
         }
