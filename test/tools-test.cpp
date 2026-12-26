@@ -835,3 +835,21 @@ TEST(CommonTools, getTextLength)
   // Mixed: "café में" = 6 graphemes
   EXPECT_EQ(getTextLength("café में"), 6u);
 }
+
+TEST(CommonTools, parseUuidLines)
+{
+  // Same encoding as zimdiff uses for the startfileuid/endfileuid metadata
+  const char bytes[16] = { 0, 1, 2, 3, 4, 5, 6, 7,
+                           8, 9, 10, 127, char(128), char(129), char(254), char(255) };
+  const zim::Uuid uuid(bytes);
+  std::string text;
+  for (const char c : uuid.data) {
+    text += std::to_string((int)c) + "\n";
+  }
+  EXPECT_EQ(parseUuidLines(text), uuid);
+
+  EXPECT_THROW(parseUuidLines(""), std::runtime_error);
+  EXPECT_THROW(parseUuidLines("1\n2\n3\n"), std::runtime_error);
+  EXPECT_THROW(parseUuidLines(text + "0\n"), std::runtime_error);
+  EXPECT_THROW(parseUuidLines(std::string(100, '\n')), std::runtime_error);
+}

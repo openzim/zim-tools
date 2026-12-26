@@ -67,27 +67,7 @@ void create(const std::string& start_filename, const std::string& diff_filename,
   zimCreator.configClusterSize(2048*1024);
   zimCreator.startZimCreation(out_filename);
 
-  std::string id=diff_archive.getMetadata("endfileuid");
-  std::string temp="";
-  unsigned int k=0;
-  char tempArray[16];
-  for(unsigned int i=0;i<id.size();i++)
-  {
-    if(id[i]=='\n')
-    {
-      tempArray[k]=(char) atoi(temp.c_str());
-      //std::cout<<"\n"<<temp;
-      temp="";
-      k++;
-    }
-    else
-    {
-      temp+=id[i];
-    }
-  }
-
-  zim::Uuid fileUuid(tempArray);
-  zimCreator.setUuid(fileUuid);
+  zimCreator.setUuid(parseUuidLines(diff_archive.getMetadata("endfileuid")));
 
   auto mainPath = diff_archive.getMetadata("mainaurl");
   if(diff_archive.hasEntryByPath(mainPath) || start_archive.hasEntryByPath(mainPath)) {
@@ -223,38 +203,8 @@ bool checkDiffFile(std::string startFileName, std::string diffFileName)
     }
 
     //Check the UID of startFile and the value stored in startfileuid
-    const auto startUuid = startArchive.getUuid();
-    const char *startfileUID1=startUuid.data;
-    std::string startFileUID2=diffArchive.getEntryByPath(additionalMetadata[1]).getItem().getData();
-    std::string temp="";
-    unsigned int k=0;
-    char tempArray[16];
-    for(unsigned int i=0;i<startFileUID2.size();i++)
-    {
-        if(startFileUID2[i]=='\n')
-        {
-            tempArray[k]=(char) atoi(temp.c_str());
-            //std::cout<<"\n"<<temp;
-            temp="";
-            k++;
-        }
-        else
-        {
-            temp+=startFileUID2[i];
-        }
-    }
-    startFileUID2=tempArray;
-    //std::cout<<"\nuid 1: "<<startFileUID;
-    //std::cout<<"\nuid 2: "<<tempArray[15];
-    bool compare=true;
-    for(int i=0;i<16;i++)
-    {
-        if(tempArray[i]!=startfileUID1[i])
-            compare=false;
-    }
-    if(!compare)
-        return false;
-    return true;
+    const std::string startFileUID=diffArchive.getEntryByPath(additionalMetadata[1]).getItem().getData();
+    return parseUuidLines(startFileUID) == startArchive.getUuid();
 }
 
 int main(int argc, char* argv[])
